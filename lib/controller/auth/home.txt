@@ -1,0 +1,63 @@
+class HomeControllerImp extends HomeController {
+  final MyServices myServices = Get.find();
+
+  String? id;
+  String? name;
+  String? lang;
+
+  final HomeData homedata = HomeData(Get.find());
+
+  List categories = [];
+  List items = [];
+
+  StatusRequest statusRequest = StatusRequest.none;
+
+  @override
+  void onInit() {
+    initialData();
+    getdata();
+    super.onInit();
+  }
+
+  @override
+  void initialData() {
+    id = myServices.sharedPreferences.getString("id") ?? "guest_id";
+    name = myServices.sharedPreferences.getString("name") ?? "Guest";
+    lang = myServices.sharedPreferences.getString("lang") ?? "en";
+  }
+
+  @override
+  Future<void> getdata() async {
+    statusRequest = StatusRequest.loading;
+    update();
+
+    try {
+      var response = await homedata.getData();
+      debugPrint("✅ استجابة الـ API: $response");
+
+      statusRequest = handlingData(response);
+
+      if (statusRequest == StatusRequest.success && response['success'] == true) {
+        categories = List.from(response['categories'] ?? []);
+        items = List.from(response['items'] ?? []);
+      } else {
+        debugPrint("⚠️ فشل جلب البيانات: ${response['message'] ?? 'مشكلة غير معروفة'}");
+        statusRequest = StatusRequest.failure;
+      }
+    } catch (e) {
+      debugPrint("❌ خطأ أثناء جلب البيانات: $e");
+      statusRequest = StatusRequest.failure;
+    }
+
+    update();
+  }
+
+  @override
+  void goToItems(List categories, int selectedCat, String categoryid) {
+    Get.toNamed(AppRoute.items, arguments: {
+      "categories": categories,
+      "selectedcat": selectedCat,
+      "catid": categoryid,
+    });
+  }
+}

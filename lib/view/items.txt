@@ -1,0 +1,63 @@
+import 'package:ecommercee/controller/items_controller.dart';
+import 'package:ecommercee/core/class/handlingdataview.dart';
+import 'package:ecommercee/view/widget/customappbar.dart';
+import 'package:ecommercee/view/widget/home/iteme/customlistitems.dart';
+import 'package:ecommercee/view/widget/home/iteme/listcategoirseitems.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+class Items extends StatelessWidget {
+  const Items({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // ✅ التأكد من تحميل `ItemsControllerImp` مرة واحدة فقط
+    Get.put(ItemsControllerImp());
+
+    return Scaffold(
+      body: Padding(
+        padding: const EdgeInsets.all(15),
+        child: Column(
+          children: [
+            CustomAppBar(
+              titleappbar: "Find Product",
+              onPressedIcon: () {},
+              onPressedSearch: () {}, onPressedIconFavorite: () {  },
+            ),
+            const SizedBox(height: 20),
+            const Expanded(child: ListCategoriesItems()),
+            Expanded(
+              flex: 3,
+              child: GetBuilder<ItemsControllerImp>(
+                builder: (controller) {
+                  return HandlingDataView(
+                    statusRequest: controller.statusRequest,
+                    widget: controller.data.isNotEmpty
+                        ? GridView.builder(
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            itemCount: controller.data.length,
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              childAspectRatio: 0.7,
+                            ),
+                            itemBuilder: (context, index) {
+                              return CustomListItems(itemsModel: controller.data[index]);
+                            },
+                          )
+                        : const Center(
+                            child: Text(
+                              "No items found",
+                              style: TextStyle(fontSize: 18, color: Colors.grey),
+                            ),
+                          ), 
+                          
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

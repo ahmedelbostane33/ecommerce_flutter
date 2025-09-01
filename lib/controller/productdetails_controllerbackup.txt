@@ -1,0 +1,167 @@
+import 'package:ecommercee/core/class/statusrequest.dart';
+import 'package:ecommercee/core/functions/handingdatacontroller.dart';
+import 'package:ecommercee/core/services/services.dart';
+import 'package:ecommercee/data/datasource/cart_data.dart';
+import 'package:ecommercee/model/itemsmodel.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+
+class ProductDetailsControllerImp extends GetxController {
+  late ItemsModel itemsModel;
+  late StatusRequest statusRequest;
+  final MyServices myServices = Get.find();
+  final CartData cartData = CartData(Get.find());
+
+  int countItems = 0;
+  bool isLoaded = false;
+
+  @override
+  void onInit() {
+    super.onInit();
+    _loadInitialData();
+  }
+
+  void _loadInitialData() {
+    final args = Get.arguments;
+
+    if (args is Map<String, dynamic> && args['itemsModel'] != null) {
+      try {
+        itemsModel = ItemsModel.fromJson(args['itemsModel']);
+        isLoaded = true;
+        debugPrint("✅ تم تحميل بيانات المنتج: ${itemsModel.itemsName}");
+        _initializeCartCount();
+      } catch (e) {
+        debugPrint("❌ خطأ في تحليل بيانات المنتج: $e");
+        Get.snackbar("خطأ", "تعذر قراءة بيانات المنتج.");
+      }
+    } else {
+      debugPrint("⚠️ البيانات غير موجودة أو غير صحيحة.");
+      Get.snackbar("خطأ", "بيانات المنتج غير موجودة.");
+    }
+  }
+
+  Future<void> _initializeCartCount() async {
+    final userId = myServices.sharedPreferences.getString("user_id");
+    final itemId = itemsModel.itemsId?.toString();
+
+    if (userId == null || itemId == null) {
+      debugPrint("❌ بيانات المستخدم أو المنتج مفقودة");
+      return;
+    }
+
+    statusRequest = StatusRequest.loading;
+    update();
+
+    final response = await cartData.getCountCart(userId, itemId);
+    debugPrint("📦 Response: $response");
+
+    statusRequest = handlingData(response);
+    if (statusRequest == StatusRequest.success &&
+        response is Map<String, dynamic> &&
+        response['success'] == true) {
+      countItems = int.tryParse(response['data'].toString()) ?? 0;
+    }
+
+    update();
+  }
+
+  Future<void> _handleCartAction({
+    required Future<dynamic> Function() action,
+    required String successMessage,
+  }) async {
+    statusRequest = StatusRequest.loading;
+    update();
+
+    try {
+      final response = await action();
+      debugPrint("🛒 Cart Response: $response");
+
+      statusRequest = handlingData(response);
+      if (statusRequest == StatusRequest.success &&
+          response is Map<String, dynamic> &&
+          response['success'] == true) {
+        Get.rawSnackbar(title: "إشعار", messageText: Text(successMessage));
+      } else {
+        debugPrint("❌ استجابة غير متوقعة: $response");
+      }
+    } catch (e) {
+      debugPrint("❌ حدث خطأ أثناء تنفيذ الإجراء: $e");
+      statusRequest = StatusRequest.serverfailure;
+    }
+
+    update();
+  }
+
+  void add() {
+    final itemId = itemsModel.itemsId?.toString();
+    if (itemId != null) {
+      addItems(itemId);
+      countItems++;
+      update();
+    }
+  }
+
+  void remove() {
+    final itemId = itemsModel.itemsId?.toString();
+    if (countItems > 0 && itemId != null) {
+      deleteItems(itemId);
+      countItems--;
+      update();
+    }
+  }
+
+  void addItems(String itemId) => _handleCartAction(
+        action: () => cartData.addCart(
+              myServices.sharedPreferences.getString("user_id")!,
+              itemId,
+            ),
+        successMessage: "تم إضافة المنتج إلى السلة",
+      );
+
+  void deleteItems(String itemId) => _handleCartAction(
+        action: () => cartData.deleteCart(
+              myServices.sharedPreferences.getString("user_id")!,
+              itemId,
+            ),
+        successMessage: "تم إزالة المنتج من السلة",
+      );
+
+  List<Map<String, dynamic>> subItems = [
+    {"name": "red", "id": 1, "active": '0'},
+    {"name": "yellow", "id": 2, "active": '0'},
+    {"name": "black", "id": 3, "active": '1'},
+  ];
+
+  void selectColor(int id) {
+    for (var item in subItems) {
+      item['active'] = item['id'] == id ? '1' : '0';
+    }
+    update();
+  }
+}
+
+
+
+
+
+
+
+void checkSearch(String val) {
+    if (val.trim().isEmpty) {
+      isSearch = false;
+      update();
+      return;
+    }
+
+    isSearch = true;
+    searchResult = data
+        .map((e) => ItemsModel.fromJson(e))
+        .where((item) =>
+            item.itemsName.toLowerCase().contains(val.toLowerCase()))
+        .toList();
+    update();
+  }
+
+  void onSearchItems() {
+    checkSearch(searchController.text);

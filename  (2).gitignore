@@ -1,0 +1,8 @@
+build/
+.dart_tool/
+.packages
+.idea/
+.vscode/
+local.properties
+android/.gradle/
+ios/Pods/
